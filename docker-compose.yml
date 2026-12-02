@@ -1,0 +1,65 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      FAMILY_DB_PATH: /data/usage.sqlite3
+      NETNEST_SMTP_HOST: ${NETNEST_SMTP_HOST:-}
+      NETNEST_SMTP_PORT: ${NETNEST_SMTP_PORT:-587}
+      NETNEST_SMTP_USER: ${NETNEST_SMTP_USER:-}
+      NETNEST_SMTP_PASSWORD: ${NETNEST_SMTP_PASSWORD:-}
+      NETNEST_SMTP_FROM: ${NETNEST_SMTP_FROM:-}
+      NETNEST_PUBLIC_BASE_URL: ${NETNEST_PUBLIC_BASE_URL:-}
+      FAMILY_COOKIE_SECURE: ${FAMILY_COOKIE_SECURE:-0}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    volumes:
+      - family-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/session', timeout=2)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  wireguard-collector:
+    build: .
+    profiles: ["wireguard"]
+    restart: unless-stopped
+    network_mode: host
+    user: "0:0"
+    cap_add: ["NET_ADMIN"]
+    cap_drop: ["ALL"]
+    read_only: true
+    environment:
+      WG_INTERFACE: ${WG_INTERFACE:-wg0}
+      WG_POLL_SECONDS: ${WG_POLL_SECONDS:-60}
+      FAMILY_COLLECTOR_URL: http://127.0.0.1:${APP_PORT:-8080}/api/collect/wireguard
+      FAMILY_INGEST_TOKEN: ${FAMILY_INGEST_TOKEN:?Set a unique FAMILY_INGEST_TOKEN in .env}
+    entrypoint: ["python", "/app/collectors/wireguard.py"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["production"]
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      NETNEST_DOMAIN: ${NETNEST_DOMAIN:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  family-data:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,15 @@
+# Host WireGuard configuration template. Generate unique keys for every server
+# and peer; never reuse these placeholders as real configuration.
+[Interface]
+Address = 10.77.0.1/24
+ListenPort = 51820
+PrivateKey = <SERVER_PRIVATE_KEY>
+
+# Forwarding/NAT rules and allowed routes depend on the host network topology.
+# Configure them in the host firewall; do not copy broad firewall rules blindly.
+
+# Add one [Peer] section per family device. Enter that peer's public key in the
+# dashboard to associate its VPN traffic with the matching device.
+#[Peer]
+#PublicKey = <DEVICE_PUBLIC_KEY>
+#AllowedIPs = 10.77.0.2/32
